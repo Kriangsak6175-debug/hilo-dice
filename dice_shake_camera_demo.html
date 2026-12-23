@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DICE SHAKE CAM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a1020;color:#eef3ff;font-family:system-ui,-apple-system,sans-serif;padding:18px 14px 32px}main{max-width:620px;margin:auto}header{text-align:center;margin:8px 0 18px}h1{font-size:26px;margin:0}.sub{color:#aab8d0;font-size:14px}.panel{background:#151f32;border:1px solid #2a3952;border-radius:18px;padding:14px;margin:12px 0}video{width:100%;max-height:48vh;object-fit:cover;background:#05080e;border-radius:12px;display:block}.actions{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}button{flex:1;min-width:125px;border:0;border-radius:12px;padding:13px 10px;background:#2563eb;color:white;font-weight:750;font-size:15px}button.alt{background:#354660}button:disabled{opacity:.45}.status{font-size:14px;color:#9ec5ff;margin-top:10px;line-height:1.5}.meter{height:10px;background:#26364e;border-radius:20px;overflow:hidden;margin-top:8px}.meter>div{height:100%;width:0;background:#62a6ff;transition:width .15s}.dice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.die{background:#0b1425;border-radius:14px;padding:12px 4px}.die span{font-size:12px;color:#aab8d0}.die b{display:block;font-size:34px;margin-top:4px}.sum{text-align:center;font-size:18px;margin-top:12px}.sum strong{font-size:34px;color:#83b7ff}.warn{font-size:13px;line-height:1.55;color:#c0cce0}.tag{display:inline-block;padding:4px 8px;background:#263a58;border-radius:20px;font-size:12px;color:#b9d7ff}
+</style></head><body><main>
+<header><h1>🎲 DICE SHAKE CAM</h1><div class="sub">กล้องตรวจจับการเคลื่อนไหว • ลูกเต๋า 3 ลูก</div></header>
+<section class="panel">
+<div class="tag">กล้องสด</div><p class="sub">วางโทรศัพท์ให้เห็นถ้วยเขย่าลูกเต๋า แล้วเริ่มตรวจจับการเคลื่อนไหว</p>
+<video id="cam" autoplay muted playsinline></video>
+<div class="meter"><div id="bar"></div></div>
+<div class="status" id="status">ยังไม่ได้เปิดกล้อง</div>
+<div class="actions"><button id="open">เปิดกล้อง</button><button id="watch" class="alt" disabled>เริ่มตรวจจับ</button><button id="stop" class="alt" disabled>หยุด</button></div>
+</section>
+<section class="panel">
+<div class="tag">ผลคาดเดา (สุ่ม)</div>
+<p class="sub">ระบบจะสุ่มเลขเมื่อจับได้ว่าการเคลื่อนไหวลดลง ไม่ใช่การอ่านแต้มจริง</p>
+<div class="dice"><div class="die"><span>ลูกที่ 1</span><b id="d1">—</b></div><div class="die"><span>ลูกที่ 2</span><b id="d2">—</b></div><div class="die"><span>ลูกที่ 3</span><b id="d3">—</b></div></div>
+<div class="sum">ผลรวมคาดเดา <strong id="total">—</strong></div>
+<div class="actions"><button id="guess" class="alt">สุ่มคาดเดาตอนนี้</button></div>
+</section>
+<section class="panel warn"><b>ข้อจำกัดสำคัญ</b><br>กล้องตรวจจับได้เพียงการเคลื่อนไหวของถ้วย/ฉากหน้าเลนส์ หากฝาครอบทึบจะมองไม่เห็นหน้าลูกเต๋า จึงไม่สามารถคำนวณหรือทำนายแต้มจริงจากการเขย่าได้ ตัวเลขที่แสดงเป็นการสุ่มเพื่อทดลองเท่านั้น ไม่ควรใช้เดิมพันหรือใช้ตัดสินใจเรื่องเงิน</section>
+</main>
+<script>
+const v=document.getElementById('cam'),status=document.getElementById('status'),bar=document.getElementById('bar');let stream=null,raf=0,watching=false,last=null,still=0,lastGuess=0;
+const $=id=>document.getElementById(id);
+$('open').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});v.srcObject=stream;$('watch').disabled=false;$('stop').disabled=false;status.textContent='เปิดกล้องแล้ว กดเริ่มตรวจจับได้เลย';}catch(e){status.textContent='เปิดกล้องไม่สำเร็จ กรุณาอนุญาตสิทธิ์กล้องและเปิดผ่าน HTTPS';}};
+function sample(){const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=96;c.height=72;x.drawImage(v,0,0,96,72);const d=x.getImageData(0,0,96,72).data,a=new Uint8Array(96*72);for(let i=0,j=0;i<d.length;i+=4,j++)a[j]=(d[i]*3+d[i+1]*6+d[i+2])/10;return a;}
+function motionScore(a,b){if(!b)return 100;let s=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>22)s++;return s/a.length*100;}
+function randomGuess(){let n=[1,2,3].map(()=>1+Math.floor(Math.random()*6));n.forEach((v,i)=>$('d'+(i+1)).textContent=v);$('total').textContent=n.reduce((a,b)=>a+b,0);lastGuess=Date.now();status.textContent='แสดงผลคาดเดาแบบสุ่มแล้ว — ไม่ใช่แต้มที่กล้องอ่านได้';}
+$('guess').onclick=randomGuess;
+$('watch').onclick=()=>{if(!stream)return;watching=true;still=0;last=null;$('watch').disabled=true;status.textContent='กำลังตรวจจับการเคลื่อนไหวของภาพ...';const tick=()=>{if(!watching)return;if(v.readyState>=2){let a=sample(),score=motionScore(a,last);last=a;bar.style.width=Math.min(100,score*2.5)+'%';if(score<2.5)still++;else still=0;if(still===1)status.textContent='ภาพค่อนข้างนิ่ง';if(still===12){status.textContent='ตรวจพบว่าภาพนิ่งแล้ว กำลังแสดงตัวเลขคาดเดาแบบสุ่ม';randomGuess();still=0;}}raf=requestAnimationFrame(tick);};tick();};
+$('stop').onclick=()=>{watching=false;cancelAnimationFrame(raf);$('watch').disabled=!stream;bar.style.width='0%';status.textContent='หยุดตรวจจับแล้ว';};
+</script></body></html>
